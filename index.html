@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What is language?</title>
+<meta name="description" content="Read a word nobody taught you, watch grammar appear by accident, and leave a message for a stranger.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@500,700,800&f[]=switzer@400,500,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./base.css">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<a class="skip" href="#stage">Skip to content</a>
+<header class="top">
+  <h1>What is language?</h1>
+  <nav aria-label="Parts"><ol id="nav" role="list"></ol></nav>
+  <button class="link" id="open-notes" type="button">Field notes</button>
+</header>
+<main id="stage" tabindex="-1"></main>
+<p id="live" class="sr-only" aria-live="polite"></p>
+<dialog id="notes" aria-labelledby="notes-title">
+  <div class="notes-head"><h2 id="notes-title" tabindex="-1">Field notes</h2><button class="link" id="close-notes" type="button">Close</button></div>
+  <div id="notes-body"></div>
+</dialog>
+<noscript>This page needs JavaScript to run.</noscript>
+<script src="./engine.js"></script>
+<script src="./notes.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
