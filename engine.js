@@ -169,6 +169,36 @@
     return { target: +p[1], word: p[2], examples: ex };
   }
 
-  const API = { CREATURES, MOTIONS, N, creatureOf, motionOf, rng, pick, shuffle, clean, randomLanguage, split, learn, structure, distinct, parts, rsa, options, encode, decode };
+  /* A chain link carries every version of the language so far: the random start, then one per person.
+     In later versions an empty slot means "same word as the version before". If the code gets long,
+     the oldest versions after the start are dropped and counted in `skipped`. Two check characters
+     at the end catch a link that was cut short. */
+  const CHAIN_LIMIT = 1500;
+  const check = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 1296; return h.toString(36).padStart(2, '0'); };
+  function encodeChain(line, skipped) {
+    line = line.slice(); skipped = skipped || 0;
+    const enc = () => { const body = ['1', skipped, ...line.map((g, i) => g.map((w, m) => (i && w === line[i - 1][m] ? '' : w)).join('-'))].join('.'); return body + '.' + check(body); };
+    let s = enc();
+    while (s.length > CHAIN_LIMIT && line.length > 3) { line.splice(1, 1); skipped++; s = enc(); }
+    return s;
+  }
+  function decodeChain(code) {
+    const p = String(code || '').trim().replace(/^.*#/, '').replace(/^c=/, '').split('.');
+    if (p[0] !== '1' || !/^\d{1,4}$/.test(p[1] || '') || p.length < 4 || p.length > 203 || p.pop() !== check(p.join('.'))) return null;
+    const line = [];
+    for (const g of p.slice(2)) {
+      const w = g.split('-'), prev = line[line.length - 1], full = [];
+      if (w.length !== N) return null;
+      for (let m = 0; m < N; m++) {
+        if (w[m] === '' && prev) full.push(prev[m]);
+        else if (/^[a-z]{1,12}$/.test(w[m])) full.push(w[m]);
+        else return null;
+      }
+      line.push(full);
+    }
+    return { line, skipped: +p[1] };
+  }
+
+  const API = { CREATURES, MOTIONS, N, creatureOf, motionOf, rng, pick, shuffle, clean, randomLanguage, split, learn, structure, distinct, parts, rsa, options, encode, decode, encodeChain, decodeChain };
   if (typeof module !== 'undefined') module.exports = API; else root.Lang = API;
 })(typeof window === 'undefined' ? globalThis : window);

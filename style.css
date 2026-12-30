@@ -21,7 +21,10 @@ main{max-width:1240px;margin-inline:auto;padding:clamp(1.5rem,4vw,3rem) clamp(1r
 h2{font:700 var(--text-xl)/1.12 var(--font-display);letter-spacing:-.01em}
 h3{font-weight:600;font-size:var(--text-base)}
 .two{display:grid;gap:clamp(1.5rem,4vw,4rem);align-items:start}
-@media (min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}.two.wide{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}}
+@media (min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}}
+.chainv{display:grid;gap:1.5rem clamp(1.5rem,4vw,4rem);align-items:start}
+@media (min-width:900px){.chainv{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);grid-template-rows:auto 1fr}.chainv .cb{grid-column:2;grid-row:1/3}.chainv .cc{grid-column:1;grid-row:2}}
+.chg{display:block;margin-top:.15rem;font:500 .75rem/1.2 var(--font-body);color:var(--muted)}
 .stack>*+*{margin-top:1.1rem}
 .muted{color:var(--muted)}.small{font-size:var(--text-sm)}
 .word{font:800 var(--text-word)/1 var(--font-display);letter-spacing:-.03em;overflow-wrap:anywhere}
@@ -72,3 +75,4 @@ dialog::backdrop{background:rgb(20 33 29/.5)}
 #view{scroll-margin-top:1rem}
 @media (max-width:480px){.grid{border-spacing:.25rem}.grid tr>:first-child{width:23%}.nine{gap:.4rem}.nine input{padding:.2rem}}
 #about h3{margin:.75rem 0 .4rem}
+#about p+p{margin-top:.75rem}

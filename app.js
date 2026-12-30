@@ -33,10 +33,12 @@
   const DEFAULT = { target: 4, word: 'kerin', examples: [5, 1, 2, 6].map((m) => [m, FIRST[m]]) };
   const S = {
     stage: 0, msg: DEFAULT, shared: false, read: null,
-    pass: { phase: 'learn', seed: newSeed(), heard: 5, talk: true, gen: 1, chain: null, start: null, seen: null, mine: null, typed: {} },
+    pass: null,
     mean: { round: 0, picks: [null, null] },
     leave: { source: 'first', target: 7, examples: [1, 4, 6, 8] },
   };
+  const newPass = (more) => ({ phase: 'learn', seed: newSeed(), heard: 5, talk: true, gen: 0, line: null, skipped: 0, joined: false, broken: false, sim: false, chain: null, prev: null, seen: null, mine: null, typed: {}, ...more });
+  S.pass = newPass();
   let timer = null;
   const freshRead = () => { S.read = { phase: 'cold', first: null, wrong: [], solved: false, opts: L.options(S.msg.target, S.msg.examples.map((e) => e[0]), L.rng(newSeed())), said: null }; };
 
@@ -95,17 +97,38 @@
   }
 
   /* ---------- 2. Pass it on ---------- */
-  function begin() { const p = S.pass, r = L.rng(p.seed); p.start = L.randomLanguage(r); p.seen = L.shuffle(r, all).slice(0, 5); p.order = L.shuffle(r, all); }
+  /* p.line holds the versions before yours: the random start, then one per earlier person.
+     Only people's versions go into the link; simulated learners never do. */
+  const num = (n) => (n <= 9 ? count(n) : String(n));
+  function begin() {
+    const p = S.pass, r = L.rng(p.seed);
+    if (!p.line) { p.line = [L.randomLanguage(r)]; p.skipped = 0; }
+    p.prev = p.line[p.line.length - 1]; p.seen = L.shuffle(r, all).slice(0, 5); p.order = L.shuffle(r, all);
+  }
   function build() {
-    const p = S.pass, r = L.rng(p.seed + 17); p.chain = [p.start, p.mine];
-    for (let i = 0; i < 12; i++) p.chain.push(L.learn(p.chain[p.chain.length - 1], { heard: p.heard, talk: p.talk }, r).words);
+    const p = S.pass, r = L.rng(p.seed + 17); p.chain = [...p.line, p.mine];
+    if (p.sim) for (let i = 0; i < 12; i++) p.chain.push(L.learn(p.chain[p.chain.length - 1], { heard: p.heard, talk: p.talk }, r).words);
+  }
+  function who(i) {
+    const p = S.pass, you = p.line.length;
+    if (i === 0) return 'Before anyone: random noise';
+    if (i < you) return 'Link ' + (i + p.skipped);
+    if (i === you) return 'You, link ' + (you + p.skipped);
+    return 'Simulated learner ' + (i - you) + ' after you';
+  }
+  async function copyFrom(b, o) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(o.value); ok = true; } catch (e) { o.focus(); o.select(); try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } }
+    b.textContent = ok ? 'Copied' : 'Selected. Copy it from the box'; say(b.textContent);
   }
   function pass() {
-    const p = S.pass; if (!p.start) begin();
+    const p = S.pass; if (!p.seen) begin();
+    const me = p.line.length + p.skipped;
     if (p.phase === 'learn') {
-      main.innerHTML = `<div class="stack"><h2>Nobody has to design them. Be the next link.</h2>
-        <p>These words are random noise. A whole language has nine, but you only get to hear five of them, once. Then you pass the language on.</p>
-        <div class="heard">${p.seen.map((m) => `<div class="card" role="img" aria-label="${p.start[m]}: ${name(m)}">${draw(m)}<b>${p.start[m]}</b></div>`).join('')}</div>
+      main.innerHTML = `<div class="stack"><h2>${p.joined ? `You’re link ${me} in a chain of real people.` : 'Nobody has to design them. Be the next link.'}</h2>
+        ${p.broken ? '<p role="status"><strong>That chain link was incomplete</strong>, so this is the start of a new chain.</p>' : ''}
+        <p>${p.joined ? `This language began as random noise, and ${num(me - 1)} ${me === 2 ? 'person has' : 'people have'} learned it and passed it on before you.` : 'These words are random noise, and you’re the first link in a chain.'} A whole language has nine words, but you only get to hear five of them, once. Then you pass it on.</p>
+        <div class="heard">${p.seen.map((m) => `<div class="card" role="img" aria-label="${esc(p.prev[m])}: ${name(m)}">${draw(m)}<b>${esc(p.prev[m])}</b></div>`).join('')}</div>
         <button class="btn" type="button" id="got">Hide them. I’ll pass it on</button></div>`;
       $('#got').onclick = () => { p.phase = 'recall'; render(); window.scrollTo(0, 0); refocus('#h'); };
     } else if (p.phase === 'recall') {
@@ -116,45 +139,59 @@
       $$('[data-m]').forEach((i) => (i.oninput = () => (p.typed[i.dataset.m] = i.value)));
       $('#recall').onsubmit = (e) => {
         e.preventDefault(); const spare = L.randomLanguage(L.rng(p.seed + 5));
-        p.blank = all.filter((m) => !L.clean(p.typed[m])).length;
         p.mine = all.map((m) => L.clean(p.typed[m]) || spare[m]);
-        p.kept = p.seen.filter((m) => p.mine[m] === p.start[m]).length;
-        p.phase = 'chain'; p.gen = 1; build(); render(); window.scrollTo(0, 0); refocus('#h');
+        p.kept = p.seen.filter((m) => p.mine[m] === p.prev[m]).length;
+        p.phase = 'chain'; p.sim = false; build(); p.gen = p.line.length; render(); window.scrollTo(0, 0); refocus('#h');
       };
     } else chain();
   }
   function chain() {
-    const p = S.pass, seg = (n, v, t, on) => `<label><input type="radio" name="${n}" value="${v}"${on ? ' checked' : ''}>${t}</label>`;
-    main.innerHTML = `<div class="two wide"><div class="stack"><h2 tabindex="-1" id="h">Your mistakes are now the language.</h2>
-      <p>You passed on ${p.kept ? count(p.kept) : 'none'} of the five words you heard exactly as they were. Twelve simulated learners follow you. Each one learns only from the one before.</p>
-      <div class="row"><button class="btn" type="button" id="play">Watch it travel</button><button class="btn alt" type="button" id="again">Different learners</button></div>
+    const p = S.pass, you = p.line.length, me = you + p.skipped, end = p.chain.length - 1, framed = window.self !== window.top;
+    const code = L.encodeChain([...p.line, p.mine], p.skipped), link = framed ? 'c=' + code : location.href.split('#')[0] + '#c=' + code;
+    const seg = (n, v, t, on) => `<label><input type="radio" name="${n}" value="${v}"${on ? ' checked' : ''}>${t}</label>`;
+    const sim = p.sim ? `<h3>Simulated learners</h3><p>Twelve of them follow you. Each one learns only from the one before. They aren’t in the link you send.</p>
+      <div class="row"><button class="btn alt" type="button" id="play">Watch it travel</button><button class="btn alt" type="button" id="again">Different learners</button></div>
       <fieldset><legend>How much does each learner hear?</legend><div class="seg">${[3, 5, 7, 9].map((n) => seg('heard', n, n === 9 ? 'All 9' : n, p.heard === n)).join('')}</div></fieldset>
       <fieldset><legend>Do they need to be understood?</legend><div class="seg">${seg('talk', 1, 'Yes, no two things share a word', p.talk)}${seg('talk', 0, 'No, just repeat', !p.talk)}</div></fieldset>
-      <details class="small"><summary>What the learners do</summary><p class="muted">This is a model, not a recording of people. We built the learners to forget a little, and to coin a missing word from the start and end of similar ones. That habit is ours. Which sounds win, and what they come to mean, is not planned. The idea comes from <a href="https://www.pnas.org/doi/10.1073/pnas.0707835105" target="_blank" rel="noopener noreferrer">a 2008 experiment with real people</a>, who learned part of a 27-word language and passed it down ten generations.</p><p class="muted">The pattern score measures whether similar pictures have similar words. Zero means no link.</p></details></div>
-      <div class="stack"><div id="view"></div><label for="gen" class="sr-only">Learner</label><input type="range" id="gen" min="0" max="13" value="${p.gen}"><div id="verdict" role="status"></div></div></div>`;
+      <details class="small"><summary>What the learners do</summary><p class="muted">This is a model, not a recording of people. We built the learners to forget a little, and to coin a missing word from the start and end of similar ones. That habit is ours. Which sounds win, and what they come to mean, is not planned.</p><p class="muted">The pattern score measures whether similar pictures have similar words. Zero means no link.</p></details>`
+      : `<p><strong>No one to send it to?</strong> Twelve simulated learners can carry on from you instead.</p>
+      <div class="row"><button class="btn alt" type="button" id="sim">Let them carry on</button><button class="link" type="button" data-go="2">Skip to the next part</button></div>`;
+    main.innerHTML = `<div class="chainv"><div class="stack ca"><h2 tabindex="-1" id="h">Your mistakes are now the language.</h2>
+      <p>You passed on ${p.kept ? count(p.kept) : 'none'} of the five words you heard exactly as they were.${you > 1 ? ` You’re link ${me}. Drag the slider back to see what the ${you === 2 ? 'person' : 'people'} before you did.` : ''}</p></div>
+      <div class="stack cb"><div id="view"></div><label for="gen" class="sr-only">Version of the language</label><input type="range" id="gen" min="0" max="${end}" value="${p.gen}"><div id="verdict" role="status"></div></div>
+      <div class="stack cc"><h3>Pass it to a real person</h3>
+      <p>Send this ${framed ? 'code' : 'link'} to one person. They’ll hear five of your nine words, pass the language on, and then see this history too.</p>
+      <div class="row"><button class="btn" type="button" id="copyc">Copy ${framed ? 'code' : 'link'} for the next person</button></div>
+      <label class="small muted" for="outc">${framed ? 'They paste it into the box on the Write page.' : 'The history travels in the link. Nothing is stored anywhere.'}</label>
+      <input class="field" id="outc" readonly value="${esc(link)}">
+      <p class="small muted">In <a href="https://www.pnas.org/doi/10.1073/pnas.0707835105" target="_blank" rel="noopener noreferrer">a 2008 experiment</a>, chains of ten people did this with a 27-word language, and it became easier to learn and more structured. Nobody knows what yours will do.</p>
+      ${sim}</div></div>`;
     show();
     $('#gen').oninput = (e) => { stop(); p.gen = +e.target.value; show(); };
-    $('#play').onclick = () => {
-      if (timer) { stop(); return; }
-      if (p.gen >= 13) p.gen = 1;
-      if (calm) { p.gen = 13; show(); return; }
+    $('#copyc').onclick = () => copyFrom($('#copyc'), $('#outc'));
+    const run = () => {
+      if (calm) { p.gen = end; show(); return; }
       $('#play').textContent = 'Pause';
-      if ($('#view').getBoundingClientRect().bottom > innerHeight) $('#view').scrollIntoView({ block: 'start' });
-      show(); timer = setInterval(() => { p.gen++; show(); if (p.gen >= 13) stop(); }, 650);
+      const box = $('#view').getBoundingClientRect(); if (box.bottom > innerHeight || box.top < 0) $('#view').scrollIntoView({ block: 'start' });
+      show(); timer = setInterval(() => { p.gen++; show(); if (p.gen >= end) stop(); }, 650);
     };
-    const again = () => { stop(); build(); p.gen = 1; show(); if (calm) return; $('#play').click(); };
+    if (!p.sim) { $('#sim').onclick = () => { p.sim = true; build(); p.gen = you; render(); refocus('#play'); $('#play').click(); }; return; }
+    $('#play').onclick = () => { if (timer) { stop(); return; } if (p.gen >= end || p.gen < you) p.gen = you; run(); };
+    const again = () => { stop(); build(); p.gen = you; run(); };
     $('#again').onclick = () => { p.seed = newSeed(); again(); };
     $$('[name=heard]').forEach((i) => (i.onchange = () => { p.heard = +i.value; again(); }));
     $$('[name=talk]').forEach((i) => (i.onchange = () => { p.talk = i.value === '1'; again(); }));
   }
   function stop() { clearInterval(timer); timer = null; const b = $('#play'); if (b) b.textContent = 'Watch it travel'; }
   function show() {
-    const p = S.pass, w = p.chain[p.gen], pt = L.parts(w), d = L.distinct(w), s = L.structure(w);
-    const who = p.gen === 0 ? 'Before you: random noise' : p.gen === 1 ? 'You' : 'Learner ' + (p.gen - 1) + ' after you';
-    $('#view').innerHTML = `<h3>${who}</h3><table class="grid"><caption class="sr-only">The language now</caption><thead><tr><td style="background:none"></td>${[0, 1, 2].map((k) => `<th scope="col">${draw(k, 'motion')}${L.MOTIONS[k]}</th>`).join('')}</tr></thead><tbody>${[0, 1, 2].map((c) => `<tr><th scope="row">${draw(c * 3, 'creature')}${L.CREATURES[c]}</th>${[0, 1, 2].map((k) => `<td>${marked(pt[c * 3 + k])}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    const p = S.pass, i = p.gen, w = p.chain[i], pt = L.parts(w), d = L.distinct(w), s = L.structure(w), label = who(i);
+    const before = i > 0 && !(i === 1 && p.skipped) ? p.chain[i - 1] : null, diff = before ? all.filter((m) => w[m] !== before[m]) : [];
+    const sub = i === 0 ? 'Nobody has learned this yet.' : !before ? 'The versions just before this one aren’t in the link.' : diff.length ? `${diff.length} of 9 words differ from the version before.` : 'Every word is the same as in the version before.';
+    $('#view').innerHTML = `<h3>${label}</h3><p class="small muted">${sub}</p><table class="grid"><caption class="sr-only">The language at this point</caption><thead><tr><td style="background:none"></td>${[0, 1, 2].map((k) => `<th scope="col">${draw(k, 'motion')}${L.MOTIONS[k]}</th>`).join('')}</tr></thead><tbody>${[0, 1, 2].map((c) => `<tr><th scope="row">${draw(c * 3, 'creature')}${L.CREATURES[c]}</th>${[0, 1, 2].map((k) => `<td>${marked(pt[c * 3 + k])}${diff.includes(c * 3 + k) ? '<span class="chg">new</span>' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>
       <div class="stats"><p><strong>${d} of 9</strong><span class="small muted">different words</span></p><p><strong>${s === null ? 'None' : Math.max(0, Math.round(s * 100))}</strong><span class="small muted">pattern score out of 100</span></p></div>`;
-    const g = $('#gen'); g.value = p.gen; g.setAttribute('aria-valuetext', who);
-    $('#verdict').innerHTML = p.gen < 13 ? '<p class="muted small">Red parts go with the creature. Blue parts go with the movement.</p>' : `<div class="stack"><p>${verdict(d, s)}</p><button class="btn" type="button" data-go="2">Is that all meaning is?</button></div>`;
+    const g = $('#gen'); g.value = i; g.setAttribute('aria-valuetext', label);
+    const gone = p.skipped ? ` ${p.skipped === 1 ? 'Link 1 isn’t' : 'Links 1 to ' + p.skipped + ' aren’t'} shown: the link was getting long, so it dropped its oldest versions.` : '';
+    $('#verdict').innerHTML = p.sim && i === p.chain.length - 1 ? `<div class="stack"><p>${verdict(d, s)}</p><button class="btn" type="button" data-go="2">Is that all meaning is?</button></div>` : `<p class="muted small">Red parts go with the creature. Blue parts go with the movement. The pattern score is higher when similar pictures have similar words.${gone}</p>`;
   }
   function verdict(d, s) {
     const p = S.pass;
@@ -188,9 +225,9 @@
   }
 
   /* ---------- 4. Leave a message ---------- */
-  const lang = () => (S.leave.source === 'chain' && S.pass.chain ? S.pass.chain[13] : FIRST);
+  const lang = () => (S.leave.source === 'chain' && S.pass.mine ? S.pass.chain[S.pass.chain.length - 1] : FIRST);
   function leave() {
-    const v = S.leave, w = lang(), has = !!S.pass.chain;
+    const v = S.leave, w = lang(), has = !!S.pass.mine;
     const msg = { target: v.target, word: w[v.target], examples: v.examples.map((m) => [m, w[m]]) };
     const code = L.encode(msg), framed = window.self !== window.top;
     const link = location.href.split('#')[0] + '#m=' + code;
@@ -199,7 +236,7 @@
     const hint = v.examples.includes(v.target) ? 'You’re giving them the answer. They’ll only need to remember it.' : !v.examples.length ? 'You’re giving them the word and nothing else. They can only guess.' : c && k ? `They’ll have heard about the ${cn}, and heard about something that ${kn}, but never both together. ${v.source === 'chain' ? 'Whether that’s enough depends on how regular your language is.' : 'That should be enough.'}` : `Nothing you’re giving them shows ${c ? 'what a word for “' + kn + '” sounds like' : k ? 'a ' + cn : 'a ' + cn + ', or anything that ' + kn}. Is that fair?`;
     main.innerHTML = `<div class="two"><div class="stack"><h2 tabindex="-1" id="h">Leave one for a stranger.</h2>
       <p>Choose a picture to describe, then choose what they get to overhear first.</p>
-      ${has ? `<fieldset><legend>In which language?</legend><div class="seg"><label><input type="radio" name="src" value="first"${v.source === 'first' ? ' checked' : ''}>The first one</label><label><input type="radio" name="src" value="chain"${v.source === 'chain' ? ' checked' : ''}>The one that grew from yours</label></div></fieldset>` : ''}
+      ${has ? `<fieldset><legend>In which language?</legend><div class="seg"><label><input type="radio" name="src" value="first"${v.source === 'first' ? ' checked' : ''}>The first one</label><label><input type="radio" name="src" value="chain"${v.source === 'chain' ? ' checked' : ''}>${S.pass.sim ? 'The one that grew from yours' : 'The one you passed on'}</label></div></fieldset>` : ''}
       <p class="word">${esc(msg.word)}</p><p role="status">${hint}</p>
       <div class="row"><button class="btn" type="button" id="copy">Copy ${framed ? 'message code' : 'link'}</button><button class="btn alt" type="button" id="try">See it as they will</button></div>
       <label class="small muted" for="out">${framed ? 'Send this code. They paste it at the bottom of this page.' : 'The message is the link itself. Nothing is stored anywhere.'}</label>
@@ -207,14 +244,19 @@
       <p><button class="link" type="button" data-go="4">I’m done. So what is language?</button></p></div>
       <div class="stack"><fieldset><legend>What you mean</legend><div class="nine">${all.map((m) => `<button type="button" class="card" data-t="${m}" aria-pressed="${m === v.target}" aria-label="${name(m)}">${draw(m)}</button>`).join('')}</div></fieldset>
       <fieldset><legend>What they overhear</legend><div class="seg">${all.map((m) => `<label><input type="checkbox" data-e="${m}" aria-label="${name(m)}, ${esc(w[m])}"${v.examples.includes(m) ? ' checked' : ''}>${esc(w[m])}</label>`).join('')}</div></fieldset>
-      <form id="open" class="stack"><label for="code"><strong>Got a message from someone?</strong> Paste it here.</label><div class="row"><input class="field" style="width:min(100%,18rem)" id="code" autocomplete="off" spellcheck="false"><button class="btn alt" type="submit">Read it</button></div><p id="bad" role="alert" class="small"></p></form></div></div>`;
+      <form id="open" class="stack"><label for="code"><strong>Got a message or a chain from someone?</strong> Paste it here.</label><div class="row"><input class="field" style="width:min(100%,18rem)" id="code" autocomplete="off" spellcheck="false"><button class="btn alt" type="submit">Read it</button></div><p id="bad" role="alert" class="small"></p></form></div></div>`;
     const keep = (sel, fn) => { const y = window.scrollY; fn(); render(); window.scrollTo(0, y); refocus(sel); };
     $$('[data-t]').forEach((b) => (b.onclick = () => keep(`[data-t="${b.dataset.t}"]`, () => (v.target = +b.dataset.t))));
     $$('[data-e]').forEach((b) => (b.onchange = () => keep(`[data-e="${b.dataset.e}"]`, () => { const m = +b.dataset.e; v.examples = b.checked ? [...v.examples, m] : v.examples.filter((x) => x !== m); })));
     $$('[name=src]').forEach((b) => (b.onchange = () => keep(`[name=src][value=${b.value}]`, () => (v.source = b.value))));
-    $('#copy').onclick = async () => { const o = $('#out'), b = $('#copy'); let ok = false; try { await navigator.clipboard.writeText(o.value); ok = true; } catch (e) { o.focus(); o.select(); try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } } b.textContent = ok ? 'Copied' : 'Selected. Copy it from the box'; say(b.textContent); };
+    $('#copy').onclick = () => copyFrom($('#copy'), $('#out'));
     $('#try').onclick = () => receive(msg);
-    $('#open').onsubmit = (e) => { e.preventDefault(); const d = L.decode($('#code').value); if (d) receive(d); else $('#bad').textContent = 'That doesn’t look like a complete message. Check that you copied all of it.'; };
+    $('#open').onsubmit = (e) => {
+      e.preventDefault(); const raw = $('#code').value.trim(), isChain = /^c=/.test(raw.replace(/^.*#/, ''));
+      const d = isChain ? L.decodeChain(raw) : L.decode(raw);
+      if (!d) $('#bad').textContent = `That doesn’t look like a complete ${isChain ? 'chain' : 'message'}. Check that you copied all of it.`;
+      else if (isChain) { S.pass = newPass({ line: d.line, skipped: d.skipped, joined: true }); go(1); } else receive(d);
+    };
   }
   function receive(msg) { S.msg = msg; S.shared = true; freshRead(); go(0); }
 
@@ -248,7 +290,12 @@
   $('#close-about').onclick = () => about.close();
   about.onclick = (e) => { if (e.target === about) about.close(); };
 
-  function fromHash() { const d = /^#m=/.test(location.hash) && L.decode(location.hash); if (d) { S.msg = d; S.shared = true; return true; } return false; }
-  addEventListener('hashchange', () => { if (fromHash()) { freshRead(); go(0); } });
+  function fromHash() { // a message link opens Read; a chain link opens Pass it on
+    const h = location.hash;
+    if (/^#m=/.test(h)) { const d = L.decode(h); if (d) { S.msg = d; S.shared = true; S.stage = 0; return true; } }
+    if (/^#c=/.test(h)) { const d = L.decodeChain(h); S.pass = newPass(d ? { line: d.line, skipped: d.skipped, joined: true } : { broken: true }); S.stage = 1; return true; }
+    return false;
+  }
+  addEventListener('hashchange', () => { if (fromHash()) { freshRead(); go(S.stage); } });
   fromHash(); freshRead(); render();
 })();
