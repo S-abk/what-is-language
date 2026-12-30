@@ -16,13 +16,18 @@
 <header class="top">
   <h1>What is language?</h1>
   <nav aria-label="Parts"><ol id="nav" role="list"></ol></nav>
-  <button class="link" id="open-notes" type="button">Field notes</button>
+  <div class="tools"><button class="link" id="open-notes" type="button">Field notes</button><button class="link" id="open-about" type="button">About</button></div>
 </header>
 <main id="stage" tabindex="-1"></main>
 <p id="live" class="sr-only" aria-live="polite"></p>
 <dialog id="notes" aria-labelledby="notes-title">
   <div class="notes-head"><h2 id="notes-title" tabindex="-1">Field notes</h2><button class="link" id="close-notes" type="button">Close</button></div>
   <div id="notes-body"></div>
+</dialog>
+<dialog id="about" aria-labelledby="about-title">
+  <div class="notes-head"><h2 id="about-title" tabindex="-1">About</h2><button class="link" id="close-about" type="button">Close</button></div>
+  <h3>Where your messages are kept</h3>
+  <p>Only in the link. This app doesn’t save your message or send it anywhere, so if the link is lost, the message is too. The link also contains the answer, so anyone who has it can read the message.</p>
 </dialog>
 <noscript>This page needs JavaScript to run.</noscript>
 <script src="./engine.js"></script>

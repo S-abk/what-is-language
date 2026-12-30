@@ -243,6 +243,10 @@
   function openNotes() { dlg.showModal(); dlg.scrollTop = 0; $('#notes-title').focus(); }
   $('#open-notes').onclick = openNotes; $('#close-notes').onclick = () => dlg.close();
   dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); };
+  const about = $('#about');
+  $('#open-about').onclick = () => { about.showModal(); $('#about-title').focus(); };
+  $('#close-about').onclick = () => about.close();
+  about.onclick = (e) => { if (e.target === about) about.close(); };
 
   function fromHash() { const d = /^#m=/.test(location.hash) && L.decode(location.hash); if (d) { S.msg = d; S.shared = true; return true; } return false; }
   addEventListener('hashchange', () => { if (fromHash()) { freshRead(); go(0); } });

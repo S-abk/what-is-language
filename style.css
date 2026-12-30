@@ -15,6 +15,7 @@
 #nav button:hover{color:var(--ink)}
 #nav button[aria-current]{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:.45em}
 .link{min-height:44px;font-size:var(--text-sm);font-weight:500;text-decoration:underline;text-underline-offset:.25em}
+.tools{display:flex;gap:1.25rem}
 .link:hover{color:var(--blue)}
 main{max-width:1240px;margin-inline:auto;padding:clamp(1.5rem,4vw,3rem) clamp(1rem,4vw,3.5rem) 4rem}
 h2{font:700 var(--text-xl)/1.12 var(--font-display);letter-spacing:-.01em}
@@ -67,6 +68,7 @@ dialog::backdrop{background:rgb(20 33 29/.5)}
 .note{padding:1.25rem 0;border-top:1px solid var(--line)}.note p{margin-top:.4rem}
 .tag{font-size:var(--text-sm);color:var(--muted)}
 .note a,main a{color:var(--blue);text-underline-offset:.2em}
-@media (max-width:899px){.top nav{order:3;width:100%;margin:0 -.8rem}.top .link{margin-left:auto}#nav button{padding:0 .8rem}}
+@media (max-width:899px){.top nav{order:3;width:100%;margin:0 -.8rem}.tools{margin-left:auto}#nav button{padding:0 .8rem}}
 #view{scroll-margin-top:1rem}
 @media (max-width:480px){.grid{border-spacing:.25rem}.grid tr>:first-child{width:23%}.nine{gap:.4rem}.nine input{padding:.2rem}}
+#about h3{margin:.75rem 0 .4rem}
