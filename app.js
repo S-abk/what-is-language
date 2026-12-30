@@ -162,7 +162,7 @@
     if (d <= 3) return `<strong>Easy to learn, hard to use.</strong> With no need to be understood, the language has shrunk to ${count(d)} word${d > 1 ? 's' : ''}. Try making them need to be understood.`;
     if (!p.talk) return '<strong>It is wearing away.</strong> Different things have started to share a word, and nobody minds, because nobody needs to be understood.';
     if (s >= 0.6) return '<strong>Nobody planned this.</strong> Every picture still has its own word, but the words are now built from shared parts. Learners who hear only some of the language can fill in the rest.';
-    return '<strong>Half a pattern.</strong> Some parts are shared and some words are still odd ones out. Try different learners; no two families end up the same.';
+    return '<strong>Half a pattern.</strong> Some parts are shared and some words are still odd ones out. Try different learners; families rarely end up the same.';
   }
 
   /* ---------- 3. Mean ---------- */
